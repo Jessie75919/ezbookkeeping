@@ -109,25 +109,8 @@
                 />
 
                 <div class="moze-form-sections">
-                    <!-- Photo + Amount & Quick Category/Template Row -->
+                    <!-- Amount & Quick Category/Template Row -->
                     <div class="moze-media-amount-row">
-                        <div class="moze-photo-card"
-                             :class="{ 'has-photo': transaction.pictures && transaction.pictures.length > 0, 'disabled': uploadingPicture }"
-                             @click="onMozePhotoCardClick">
-                            <template v-if="transaction.pictures && transaction.pictures.length > 0 && transaction.pictures[0]">
-                                <image-box class="moze-photo-thumb" alt="picture" :src="getTransactionPictureUrl(transaction.pictures[0])">
-                                    <template #error>
-                                        <f7-icon f7="photo" class="moze-photo-icon"></f7-icon>
-                                    </template>
-                                </image-box>
-                                <span class="moze-photo-badge" v-if="transaction.pictures.length > 1">{{ transaction.pictures.length }}</span>
-                            </template>
-                            <template v-else>
-                                <f7-preloader :size="24" v-if="uploadingPicture" />
-                                <f7-icon f7="camera" class="moze-photo-icon" v-else></f7-icon>
-                            </template>
-                        </div>
-
                         <div class="moze-amount-stack">
                             <!-- Non-transfer Amount Pill -->
                             <div class="moze-pill-box moze-amount-pill"
@@ -1368,18 +1351,6 @@ function toggleInlineNumpad(field: 'source' | 'destination'): void {
     }
 
     openInlineNumpad(field);
-}
-
-function onMozePhotoCardClick(): void {
-    if (uploadingPicture.value) {
-        return;
-    }
-
-    if (transaction.value.pictures && transaction.value.pictures.length > 0 && transaction.value.pictures[0]) {
-        viewOrRemovePicture(transaction.value.pictures[0]);
-    } else if (canAddTransactionPicture.value) {
-        showOpenPictureDialog();
-    }
 }
 
 function isSameDayAsOffset(dayOffset: number): boolean {
