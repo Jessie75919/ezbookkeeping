@@ -3,6 +3,7 @@ package beancount
 import (
 	"errors"
 	"math/big"
+	"regexp"
 	"strings"
 
 	"github.com/mayswind/ezbookkeeping/pkg/core"
@@ -13,8 +14,9 @@ import (
 )
 
 var (
-	minAllowedAmount = big.NewRat(models.MinimumTransactionAmount, 100)
-	maxAllowedAmount = big.NewRat(models.MaximumTransactionAmount, 100)
+	groupedAmountPattern = regexp.MustCompile(`^-?[0-9]{1,3}(,[0-9]{3})+([.][0-9]*)?$`)
+	minAllowedAmount     = big.NewRat(models.MinimumTransactionAmount, 100)
+	maxAllowedAmount     = big.NewRat(models.MaximumTransactionAmount, 100)
 
 	operatorPriority = map[rune]int{
 		'+': 1,
@@ -25,6 +27,13 @@ var (
 )
 
 func parseNumber(textualNumber string) (*big.Rat, error) {
+	if strings.Contains(textualNumber, ",") {
+		if !groupedAmountPattern.MatchString(textualNumber) {
+			return nil, errs.ErrAmountInvalid
+		}
+		textualNumber = strings.ReplaceAll(textualNumber, ",", "")
+	}
+
 	result := new(big.Rat)
 	_, ok := result.SetString(textualNumber)
 
@@ -61,7 +70,7 @@ func toPostfixExprTokens(ctx core.Context, expr string) ([]string, error) {
 		ch := rune(expr[i])
 
 		// number
-		if '0' <= ch && ch <= '9' || ch == '.' {
+		if '0' <= ch && ch <= '9' || ch == '.' || ch == ',' {
 			currentNumberBuilder.WriteRune(ch)
 			continue
 		} else if ch == '-' && i+1 < len(expr) && '0' <= expr[i+1] && expr[i+1] <= '9' && currentNumberBuilder.Len() == 0 && isLastTokenOperator {
