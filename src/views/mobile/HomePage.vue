@@ -152,6 +152,33 @@ function openTransactionTemplatePopover(): void {
     }
 }
 
+const PWA_AUTO_OPEN_ADD_KEY = 'ebk_pwa_auto_opened_add_v1';
+
+function isStandalonePwa(): boolean {
+    const nav = window.navigator as Navigator & { standalone?: boolean };
+    return nav.standalone === true
+        || (!!window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+}
+
+function tryAutoOpenAddTransactionForPwa(): void {
+    if (!isStandalonePwa()) {
+        return;
+    }
+
+    try {
+        if (sessionStorage.getItem(PWA_AUTO_OPEN_ADD_KEY) === 'true') {
+            return;
+        }
+        sessionStorage.setItem(PWA_AUTO_OPEN_ADD_KEY, 'true');
+    } catch {
+        return;
+    }
+
+    if (props.f7router.currentRoute.path === '/') {
+        props.f7router.navigate('/transaction/add?autoNumpad=true');
+    }
+}
+
 function init(): void {
     if (isUserLogined() && isUserUnlocked()) {
         loading.value = true;
@@ -171,6 +198,10 @@ function init(): void {
             }
 
             loading.value = false;
+
+            if (!showAIReceiptImageRecognitionSheet.value) {
+                tryAutoOpenAddTransactionForPwa();
+            }
         }).catch(error => {
             loading.value = false;
 

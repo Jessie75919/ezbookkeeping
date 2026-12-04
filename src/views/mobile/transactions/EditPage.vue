@@ -985,7 +985,9 @@ const activeAmountField = ref<'source' | 'destination'>('source');
 const numpadExpression = ref<string>('');
 const isCommentFocused = ref<boolean>(false);
 const showQuickEntryAdvanced = ref<boolean>(false);
-const showInlineNumpad = ref<boolean>(false);
+const showInlineNumpad = ref<boolean>(
+    query['autoNumpad'] === 'true' || pageTypeAndMode?.mode === TransactionEditPageMode.Add
+);
 const mozeCategoryTab = ref<'suggested' | 'type'>('type');
 
 function loadRecentCategoryCounts(): Record<string, number> {
