@@ -217,7 +217,15 @@
                             <span class="moze-grid-pill-text">{{ primaryTagSummary || tt('Tags') }}</span>
                         </button>
 
-                        <!-- Row 2: Date + Time -->
+                        <!-- Row 2: Merchant (full-width pill, backed by "商家" TagGroup) -->
+                        <button type="button"
+                                class="moze-grid-pill moze-grid-pill-full"
+                                :class="{ 'is-placeholder': !selectedMerchantName }"
+                                @click="showMerchantPopup = true">
+                            <span class="moze-grid-pill-text">{{ selectedMerchantName || '商家' }}</span>
+                        </button>
+
+                        <!-- Row 3: Date + Time -->
                         <button type="button"
                                 class="moze-grid-pill"
                                 @click="showDateTimeDialog('date')">
@@ -250,8 +258,8 @@
 
                     <!-- #Tags Strip -->
                     <div class="moze-tags-row" @click="showTransactionTagSheet = true">
-                        <template v-if="transaction.tagIds && transaction.tagIds.length">
-                            <span class="moze-tag-chip" :key="tagId" v-for="tagId in transaction.tagIds">
+                        <template v-if="normalTagIds.length">
+                            <span class="moze-tag-chip" :key="tagId" v-for="tagId in normalTagIds">
                                 #{{ allTagsMap[tagId]?.name ?? '' }}
                             </span>
                         </template>
@@ -451,6 +459,16 @@
             </f7-list-item>
 
             <f7-list-item
+                class="list-item-with-header-and-title"
+                link="#" no-chevron
+                :class="{ 'readonly': mode === TransactionEditPageMode.View }"
+                header="商家"
+                :title="selectedMerchantName || tt('None')"
+                @click="showMerchantPopup = true"
+            >
+            </f7-list-item>
+
+            <f7-list-item
                 class="transaction-edit-datetime list-item-with-header-and-title"
                 link="#" no-chevron
                 :class="{ 'disabled': mode === TransactionEditPageMode.Edit && transaction.type === TransactionType.ModifyBalance, 'readonly': mode === TransactionEditPageMode.View && transaction.utcOffset === currentTimezoneOffsetMinutes }"
@@ -550,17 +568,17 @@
                 @click="showTransactionTagSheet = true"
             >
                 <template #footer>
-                    <f7-block class="margin-top-half no-padding no-margin" v-if="transaction.tagIds && transaction.tagIds.length">
+                    <f7-block class="margin-top-half no-padding no-margin" v-if="normalTagIds.length">
                         <f7-chip media-text-color="var(--f7-chip-text-color)" class="transaction-edit-tag"
                                  :text="allTagsMap[tagId]?.name ?? ''"
                                  :key="tagId"
-                                 v-for="tagId in transaction.tagIds">
+                                 v-for="tagId in normalTagIds">
                             <template #media>
                                 <f7-icon f7="number"></f7-icon>
                             </template>
                         </f7-chip>
                     </f7-block>
-                    <f7-block class="margin-top-half no-padding no-margin" v-else-if="!transaction.tagIds || !transaction.tagIds.length">
+                    <f7-block class="margin-top-half no-padding no-margin" v-else>
                         <f7-chip class="transaction-edit-tag" :text="tt('None')">
                         </f7-chip>
                     </f7-block>
@@ -631,7 +649,7 @@
                                        :items="allCategories[CategoryType.Expense]"
                                        v-model:show="showCategorySheet"
                                        v-model="transaction.expenseCategoryId"
-                                       v-if="transaction.type === TransactionType.Expense">
+                                       v-if="!isQuickEntryMode && mode !== TransactionEditPageMode.View && transaction.type === TransactionType.Expense">
             </tree-view-selection-sheet>
             <tree-view-selection-sheet primary-key-field="id" primary-title-field="name"
                                        primary-icon-field="icon" primary-icon-type-field="iconType" primary-icon-type="category" primary-color-field="color"
@@ -643,7 +661,7 @@
                                        :items="allCategories[CategoryType.Income]"
                                        v-model:show="showCategorySheet"
                                        v-model="transaction.incomeCategoryId"
-                                       v-if="transaction.type === TransactionType.Income">
+                                       v-if="!isQuickEntryMode && mode !== TransactionEditPageMode.View && transaction.type === TransactionType.Income">
             </tree-view-selection-sheet>
             <tree-view-selection-sheet primary-key-field="id" primary-title-field="name"
                                        primary-icon-field="icon" primary-icon-type-field="iconType" primary-icon-type="category" primary-color-field="color"
@@ -655,7 +673,7 @@
                                        :items="allCategories[CategoryType.Transfer]"
                                        v-model:show="showCategorySheet"
                                        v-model="transaction.transferCategoryId"
-                                       v-if="transaction.type === TransactionType.Transfer">
+                                       v-if="!isQuickEntryMode && mode !== TransactionEditPageMode.View && transaction.type === TransactionType.Transfer">
             </tree-view-selection-sheet>
 
             <account-picker-popup :title="tt(sourceAccountTitle)"
@@ -672,6 +690,11 @@
                                   v-if="isQuickEntryMode && transaction.type === TransactionType.Transfer">
             </account-picker-popup>
 
+            <merchant-picker-popup v-model:show="showMerchantPopup"
+                                   v-model="selectedMerchantId"
+                                   v-if="mode !== TransactionEditPageMode.View">
+            </merchant-picker-popup>
+
             <two-column-list-item-selection-sheet primary-key-field="id" primary-value-field="category"
                                                   primary-title-field="name" primary-footer-field="displayBalance"
                                                   primary-icon-field="icon" primary-icon-type-field="iconType" primary-icon-type="account"
@@ -684,7 +707,7 @@
                                                   :items="allVisibleCategorizedAccounts"
                                                   v-model:show="showSourceAccountSheet"
                                                   v-model="transaction.sourceAccountId"
-                                                  v-if="!isQuickEntryMode">
+                                                  v-if="!isQuickEntryMode && mode !== TransactionEditPageMode.View">
             </two-column-list-item-selection-sheet>
 
             <two-column-list-item-selection-sheet primary-key-field="id" primary-value-field="category"
@@ -699,7 +722,7 @@
                                                   :items="allVisibleCategorizedAccounts"
                                                   v-model:show="showDestinationAccountSheet"
                                                   v-model="transaction.destinationAccountId"
-                                                  v-if="!isQuickEntryMode && transaction.type === TransactionType.Transfer">
+                                                  v-if="!isQuickEntryMode && mode !== TransactionEditPageMode.View && transaction.type === TransactionType.Transfer">
             </two-column-list-item-selection-sheet>
 
             <date-time-selection-sheet :init-mode="transactionDateTimeSheetMode"
@@ -707,7 +730,7 @@
                                        :model-value="transaction.time"
                                        v-model:show="showTransactionDateTimeSheet"
                                        @update:model-value="updateTransactionTime"
-                                       v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction">
+                                       v-if="mode !== TransactionEditPageMode.View && pageTypeAndMode?.type === TransactionEditPageType.Transaction">
             </date-time-selection-sheet>
 
             <list-item-selection-popup value-type="item"
@@ -721,19 +744,21 @@
                                        :model-value="transaction.timeZone"
                                        v-model:show="showTimezonePopup"
                                        @update:model-value="updateTransactionTimezone"
-                                       v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction || (pageTypeAndMode?.type === TransactionEditPageType.Template && transaction instanceof TransactionTemplate && transaction.templateType === TemplateType.Schedule.type)">
+                                       v-if="mode !== TransactionEditPageMode.View && (pageTypeAndMode?.type === TransactionEditPageType.Transaction || (pageTypeAndMode?.type === TransactionEditPageType.Template && transaction instanceof TransactionTemplate && transaction.templateType === TemplateType.Schedule.type))">
             </list-item-selection-popup>
 
             <map-sheet :readonly="mode === TransactionEditPageMode.View"
                        v-model="transaction.geoLocation"
                        v-model:set-geo-location-by-click-map="setGeoLocationByClickMap"
                        v-model:show="showGeoLocationMapSheet"
-                       v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction">
+                       v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && (mode !== TransactionEditPageMode.View || !!transaction.geoLocation)">
             </map-sheet>
 
             <transaction-tag-selection-sheet :allow-add-new-tag="true" :enable-filter="true"
+                                             :exclude-group-ids="merchantGroupId ? [merchantGroupId] : []"
                                              v-model:show="showTransactionTagSheet"
-                                             v-model="transaction.tagIds">
+                                             v-model="transaction.tagIds"
+                                             v-if="mode !== TransactionEditPageMode.View">
             </transaction-tag-selection-sheet>
         </template>
 
@@ -825,6 +850,7 @@ import type { PhotoBrowser, Router } from 'framework7/types';
 import InlineNumberPad from '@/components/mobile/InlineNumberPad.vue';
 import CategoryIconGrid, { type SuggestedCategoryTileItem } from '@/components/mobile/CategoryIconGrid.vue';
 import AccountPickerPopup from '@/components/mobile/AccountPickerPopup.vue';
+import MerchantPickerPopup, { MERCHANT_TAG_GROUP_NAME } from '@/components/mobile/MerchantPickerPopup.vue';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents, isiOS, showLoading, hideLoading, closeAllDialog } from '@/lib/ui/mobile.ts';
@@ -988,6 +1014,7 @@ const showQuickEntryAdvanced = ref<boolean>(false);
 const showInlineNumpad = ref<boolean>(
     query['autoNumpad'] === 'true' || pageTypeAndMode?.mode === TransactionEditPageMode.Add
 );
+const showMerchantPopup = ref<boolean>(false);
 const mozeCategoryTab = ref<'suggested' | 'type'>('type');
 
 function loadRecentCategoryCounts(): Record<string, number> {
@@ -1237,19 +1264,76 @@ const currentSecondaryCategoryName = computed<string>(() => {
     return '';
 });
 
-const primaryTagSummary = computed<string>(() => {
-    if (!transaction.value.tagIds || transaction.value.tagIds.length === 0) {
+const merchantGroupId = computed<string>(() => {
+    const group = transactionTagsStore.allTransactionTagGroups.find(
+        g => g.name === MERCHANT_TAG_GROUP_NAME || g.name.toLowerCase() === 'merchant'
+    );
+    return group?.id ?? '';
+});
+
+const merchantTagIdsSet = computed<Set<string>>(() => {
+    const set = new Set<string>();
+    if (!merchantGroupId.value) {
+        return set;
+    }
+
+    const tags = transactionTagsStore.allTransactionTagsByGroupMap[merchantGroupId.value] ?? [];
+    for (const tag of tags) {
+        set.add(tag.id);
+    }
+    return set;
+});
+
+const selectedMerchantId = computed<string>({
+    get: () => {
+        if (!transaction.value.tagIds || merchantTagIdsSet.value.size === 0) {
+            return '';
+        }
+
+        return transaction.value.tagIds.find(id => merchantTagIdsSet.value.has(id)) ?? '';
+    },
+    set: (newMerchantId: string) => {
+        const filtered = (transaction.value.tagIds ?? []).filter(id => !merchantTagIdsSet.value.has(id));
+        if (newMerchantId) {
+            filtered.push(newMerchantId);
+        }
+        transaction.value.tagIds = filtered;
+    }
+});
+
+const selectedMerchantName = computed<string>(() => {
+    if (!selectedMerchantId.value) {
         return '';
     }
 
-    const firstId = transaction.value.tagIds[0];
+    return allTagsMap.value[selectedMerchantId.value]?.name ?? '';
+});
+
+const normalTagIds = computed<string[]>(() => {
+    if (!transaction.value.tagIds) {
+        return [];
+    }
+
+    if (merchantTagIdsSet.value.size === 0) {
+        return transaction.value.tagIds;
+    }
+
+    return transaction.value.tagIds.filter(id => !merchantTagIdsSet.value.has(id));
+});
+
+const primaryTagSummary = computed<string>(() => {
+    if (normalTagIds.value.length === 0) {
+        return '';
+    }
+
+    const firstId = normalTagIds.value[0];
     const firstName = firstId ? (allTagsMap.value[firstId]?.name ?? '') : '';
 
-    if (transaction.value.tagIds.length === 1) {
+    if (normalTagIds.value.length === 1) {
         return firstName;
     }
 
-    return `${firstName} +${transaction.value.tagIds.length - 1}`;
+    return `${firstName} +${normalTagIds.value.length - 1}`;
 });
 
 const mozeDisplayDate = computed<string>(() => {
@@ -1630,6 +1714,18 @@ function getQueryTransactionOptions(): SetTransactionOptions {
     };
 }
 
+function findCachedTransactionById(transactionId: string): Transaction | null {
+    for (const monthList of transactionsStore.transactions) {
+        for (const item of monthList.items) {
+            if (item.id === transactionId) {
+                return item;
+            }
+        }
+    }
+
+    return null;
+}
+
 function init(): void {
     if (!pageTypeAndMode) {
         showToast('Parameter Invalid');
@@ -1639,10 +1735,36 @@ function init(): void {
 
     loading.value = true;
 
+    const initOptions = getQueryTransactionOptions();
+    let preloadedFromCache = false;
+
+    if (pageTypeAndMode.type === TransactionEditPageType.Transaction &&
+        query['id'] &&
+        (mode.value === TransactionEditPageMode.View || mode.value === TransactionEditPageMode.Edit) &&
+        accountsStore.allAccounts.length > 0 &&
+        Object.keys(transactionCategoriesStore.allTransactionCategoriesMap).length > 0 &&
+        !transactionTagsStore.transactionTagGroupListStateInvalid &&
+        !transactionTagsStore.transactionTagListStateInvalid) {
+        const cachedTx = findCachedTransactionById(query['id']);
+
+        if (cachedTx) {
+            if (mode.value === TransactionEditPageMode.Edit) {
+                editId.value = query['id'];
+            }
+
+            setTransactionModel(cachedTx, initOptions, true);
+            loading.value = false;
+            preloadedFromCache = true;
+        }
+    }
+
     const promises: Promise<unknown>[] = [
         accountsStore.loadAllAccounts({ force: false }),
         transactionCategoriesStore.loadAllCategories({ force: false }),
-        transactionTagsStore.loadAllTags({ force: false }),
+        Promise.all([
+            transactionTagsStore.loadAllTagGroups({ force: false }),
+            transactionTagsStore.loadAllTags({ force: false })
+        ]),
         transactionTemplatesStore.loadAllNormalTemplates({ force: false })
     ];
 
@@ -1680,16 +1802,16 @@ function init(): void {
         }
     }
 
-    const initOptions = getQueryTransactionOptions();
-
-    if (initOptions.type &&
-        initOptions.type >= TransactionType.Income &&
-        initOptions.type <= TransactionType.Transfer) {
-        transaction.value.type = initOptions.type;
-    } else if (initOptions.type === TransactionType.ModifyBalance &&
-        pageTypeAndMode.type === TransactionEditPageType.Transaction &&
-        mode.value === TransactionEditPageMode.View) {
-        transaction.value.type = initOptions.type;
+    if (!preloadedFromCache) {
+        if (initOptions.type &&
+            initOptions.type >= TransactionType.Income &&
+            initOptions.type <= TransactionType.Transfer) {
+            transaction.value.type = initOptions.type;
+        } else if (initOptions.type === TransactionType.ModifyBalance &&
+            pageTypeAndMode.type === TransactionEditPageType.Transaction &&
+            mode.value === TransactionEditPageMode.View) {
+            transaction.value.type = initOptions.type;
+        }
     }
 
     if (mode.value === TransactionEditPageMode.Add) {
@@ -1729,11 +1851,20 @@ function init(): void {
             }
         }
 
-        setTransactionModel(
-            fromTransaction,
-            initOptions,
-            pageTypeAndMode.type === TransactionEditPageType.Transaction && (mode.value === TransactionEditPageMode.Edit || mode.value === TransactionEditPageMode.View)
-        );
+        if (preloadedFromCache && mode.value === TransactionEditPageMode.Edit) {
+            if (fromTransaction instanceof Transaction && fromTransaction.pictures && fromTransaction.pictures.length > 0) {
+                transaction.value.clearPictures();
+                for (const pic of fromTransaction.pictures) {
+                    transaction.value.addPicture(pic);
+                }
+            }
+        } else {
+            setTransactionModel(
+                fromTransaction,
+                initOptions,
+                pageTypeAndMode.type === TransactionEditPageType.Transaction && (mode.value === TransactionEditPageMode.Edit || mode.value === TransactionEditPageMode.View)
+            );
+        }
 
         if (pageTypeAndMode.type === TransactionEditPageType.Transaction && query['id'] && responses[4] instanceof Transaction) {
             if (fromTransaction && query['withTime'] && query['withTime'] === 'true') {
@@ -2665,6 +2796,10 @@ init();
 .moze-grid-pill.is-placeholder {
     color: var(--moze-text-muted);
     font-weight: 400;
+}
+
+.moze-grid-pill-full {
+    grid-column: 1 / -1;
 }
 
 .moze-grid-pill-sm {

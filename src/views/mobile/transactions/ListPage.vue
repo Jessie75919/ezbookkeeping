@@ -386,8 +386,8 @@
                                @update:modelValue="changeCustomMonthDateFilter">
         </month-selection-sheet>
 
-        <f7-popover class="category-popover-menu" @popover:open="onCategoryPopoverOpen">
-            <f7-list dividers accordion-list>
+        <f7-popover class="category-popover-menu" @popover:open="onCategoryPopoverOpen" @popover:closed="categoryPopoverMounted = false">
+            <f7-list dividers accordion-list v-if="categoryPopoverMounted">
                 <f7-list-item link="#" no-chevron popover-close
                               :class="{ 'list-item-selected': !query.categoryIds }"
                               :title="tt('All')"
@@ -463,8 +463,8 @@
             </f7-list>
         </f7-popover>
 
-        <f7-popover class="account-popover-menu" @popover:open="onPopoverOpen">
-            <f7-list dividers>
+        <f7-popover class="account-popover-menu" @popover:open="onAccountPopoverOpen" @popover:closed="accountPopoverMounted = false">
+            <f7-list dividers v-if="accountPopoverMounted">
                 <f7-list-item link="#" no-chevron popover-close
                               :class="{ 'list-item-selected': !query.accountIds }"
                               :title="tt('All')"
@@ -509,8 +509,8 @@
             </f7-list>
         </f7-popover>
 
-        <f7-popover class="more-popover-menu">
-            <f7-list dividers>
+        <f7-popover class="more-popover-menu" @popover:open="morePopoverMounted = true" @popover:closed="morePopoverMounted = false">
+            <f7-list dividers v-if="morePopoverMounted">
                 <f7-list-item group-title>
                     <small>{{ tt('Type') }}</small>
                 </f7-list-item>
@@ -617,7 +617,7 @@
                                   :title="transactionTag.name"
                                   :class="{ 'list-item-selected': queryAllFilterTagIdsCount === 1 && isDefined(queryAllFilterTagIds[transactionTag.id]), 'item-in-multiple-selection': queryAllFilterTagIdsCount > 1 && isDefined(queryAllFilterTagIds[transactionTag.id]) }"
                                   :key="transactionTag.id"
-                                  v-for="transactionTag in (allTransactionTagsByGroup[transactionTagGroup.id] ?? [])"
+                                  v-for="transactionTag in (allTransactionTagsByGroup[transactionTagGroup.id] ?? []).slice(0, 50)"
                                   v-show="!transactionTag.hidden || isDefined(queryAllFilterTagIds[transactionTag.id])"
                                   @click="changeTagFilter(TransactionTagFilter.of(transactionTag.id).toTextualTagFilter())"
                     >
@@ -1531,12 +1531,26 @@ function collapseTransactionMonthList(monthList: TransactionMonthList, collapse:
     }
 }
 
+const categoryPopoverMounted = ref<boolean>(false);
+const accountPopoverMounted = ref<boolean>(false);
+const morePopoverMounted = ref<boolean>(false);
+
 function onPopoverOpen(event: { $el: Framework7Dom }): void {
     scrollToSelectedItem(event.$el[0], '.popover-inner', '.popover-inner', 'li.list-item-selected');
 }
 
+function onAccountPopoverOpen(event: { $el: Framework7Dom }): void {
+    accountPopoverMounted.value = true;
+    nextTick(() => {
+        scrollToSelectedItem(event.$el[0], '.popover-inner', '.popover-inner', 'li.list-item-selected');
+    });
+}
+
 function onCategoryPopoverOpen(event: { $el: Framework7Dom }): void {
-    scrollToSelectedItem(event.$el[0], '.popover-inner', '.popover-inner', 'li.list-item-checked');
+    categoryPopoverMounted.value = true;
+    nextTick(() => {
+        scrollToSelectedItem(event.$el[0], '.popover-inner', '.popover-inner', 'li.list-item-checked');
+    });
 }
 
 function onPageAfterIn(): void {

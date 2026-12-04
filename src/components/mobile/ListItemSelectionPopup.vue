@@ -22,7 +22,7 @@
                 </f7-nav-right>
             </f7-navbar>
 
-            <f7-block class="no-margin no-padding">
+            <f7-block class="no-margin no-padding" v-if="isPopupMounted">
                 <f7-list class="no-margin" strong outline dividers>
                     <f7-list-item link="#" no-chevron
                                   :title="ti((titleField ? (item as Record<string, unknown>)[titleField] : item) as string, !!titleI18n)"
@@ -53,7 +53,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, useTemplateRef } from 'vue';
+import { ref, computed, watch, useTemplateRef } from 'vue';
 import type { Searchbar } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
@@ -95,9 +95,16 @@ const { tt, ti } = useI18n();
 
 const searchbar = useTemplateRef<Searchbar.Searchbar>('searchbar');
 
+const isPopupMounted = ref<boolean>(props.show);
 const currentValue = ref<unknown>(props.modelValue);
 const filterContent = ref<string>('');
 const showSearchbar = ref<boolean>(false);
+
+watch(() => props.show, (newVal) => {
+    if (newVal) {
+        isPopupMounted.value = true;
+    }
+});
 
 const filteredItems = computed<unknown[]>(() => {
     const finalItems: unknown[] = [];
@@ -192,6 +199,7 @@ function onItemClicked(item: unknown, index: number): void {
 }
 
 function onPopupOpen(event: { $el: Framework7Dom }): void {
+    isPopupMounted.value = true;
     currentValue.value = props.modelValue;
     scrollToSelectedItem(event.$el[0], '.popup > .page', '.page-content', 'li.list-item-selected');
 }
@@ -201,5 +209,6 @@ function onPopupClosed(): void {
     filterContent.value = '';
     showSearchbar.value = false;
     searchbar.value?.clear();
+    isPopupMounted.value = false;
 }
 </script>

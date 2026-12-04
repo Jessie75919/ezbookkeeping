@@ -23,10 +23,11 @@
             </div>
         </f7-toolbar>
         <f7-page-content :class="'margin-top ' + heightClass">
-            <f7-list class="no-margin-top no-margin-bottom" v-if="(!finalFilteredTagsWithGroupHeader || finalFilteredTagsWithGroupHeader.length < 1) && !newTag">
-                <f7-list-item :title="tt('No available tag')"></f7-list-item>
-            </f7-list>
-            <f7-list dividers class="no-margin-top no-margin-bottom tag-selection-list" v-else-if="(finalFilteredTagsWithGroupHeader && finalFilteredTagsWithGroupHeader.length > 0) || newTag">
+            <template v-if="isSheetMounted">
+                <f7-list class="no-margin-top no-margin-bottom" v-if="(!finalFilteredTagsWithGroupHeader || finalFilteredTagsWithGroupHeader.length < 1) && !newTag">
+                    <f7-list-item :title="tt('No available tag')"></f7-list-item>
+                </f7-list>
+                <f7-list dividers class="no-margin-top no-margin-bottom tag-selection-list" v-else-if="(finalFilteredTagsWithGroupHeader && finalFilteredTagsWithGroupHeader.length > 0) || newTag">
                 <template :key="(tag instanceof TransactionTag) ? tag.id : (tag.type === 'subheader' ? `${tag.type}-${index}-${tag.title}` : `${tag.type}-${index}`)"
                           v-for="(tag, index) in finalFilteredTagsWithGroupHeader">
                     <f7-list-item group-title v-if="!(tag instanceof TransactionTag) && tag.type === 'subheader'">
@@ -91,13 +92,14 @@
                         </template>
                     </f7-list-item>
                 </template>
-            </f7-list>
+                </f7-list>
+            </template>
         </f7-page-content>
     </f7-sheet>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, useTemplateRef } from 'vue';
+import { ref, computed, watch, useTemplateRef } from 'vue';
 import type { Sheet, Searchbar } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
@@ -145,8 +147,15 @@ const transactionTagsStore = useTransactionTagsStore();
 const sheet = useTemplateRef<Sheet.Sheet>('sheet');
 const searchbar = useTemplateRef<Searchbar.Searchbar>('searchbar');
 
+const isSheetMounted = ref<boolean>(props.show);
 const newTag = ref<TransactionTag | null>(null);
 const heightClass = ref<string>(getHeightClass());
+
+watch(() => props.show, (newVal) => {
+    if (newVal) {
+        isSheetMounted.value = true;
+    }
+});
 
 const finalFilteredTagsWithGroupHeader = computed<TransactionTagWithGroupHeader[]>(() => {
     if (settingsStore.appSettings.showSelectedTagsOnTopInMobile) {
@@ -234,6 +243,7 @@ function onSheetClosed(): void {
     emit('update:show', false);
     tagSearchContent.value = '';
     searchbar.value?.clear();
+    isSheetMounted.value = false;
 }
 </script>
 

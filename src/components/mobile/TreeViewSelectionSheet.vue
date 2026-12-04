@@ -16,10 +16,11 @@
             </f7-searchbar>
         </f7-toolbar>
         <f7-page-content :class="'margin-top ' + heightClass">
-            <f7-list class="no-margin-top no-margin-bottom" v-if="!filteredItems || !filteredItems.length">
-                <f7-list-item :title="filterNoItemsText"></f7-list-item>
-            </f7-list>
-            <f7-treeview class="tree-view-selection-treeview">
+            <template v-if="isSheetMounted">
+                <f7-list class="no-margin-top no-margin-bottom" v-if="!filteredItems || !filteredItems.length">
+                    <f7-list-item :title="filterNoItemsText"></f7-list-item>
+                </f7-list>
+                <f7-treeview class="tree-view-selection-treeview">
                 <f7-treeview-item item-toggle
                                   :opened="isPrimaryItemHasSecondaryValue(item)"
                                   :label="ti((primaryTitleField ? item[primaryTitleField] : item) as string, !!primaryTitleI18n)"
@@ -45,12 +46,13 @@
                     </f7-treeview-item>
                 </f7-treeview-item>
             </f7-treeview>
+            </template>
         </f7-page-content>
     </f7-sheet>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, useTemplateRef } from 'vue';
+import { ref, computed, watch, useTemplateRef } from 'vue';
 import type { Sheet, Searchbar } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
@@ -87,7 +89,14 @@ const {
 const sheet = useTemplateRef<Sheet.Sheet>('sheet');
 const searchbar = useTemplateRef<Searchbar.Searchbar>('searchbar');
 
+const isSheetMounted = ref<boolean>(props.show);
 const currentValue = ref<unknown>(props.modelValue);
+
+watch(() => props.show, (newVal) => {
+    if (newVal) {
+        isSheetMounted.value = true;
+    }
+});
 
 const heightClass = computed<string>(() => {
     if (visibleItemsCount.value > 6) {
@@ -142,6 +151,7 @@ function onSearchBarFocus(): void {
 }
 
 function onSheetOpen(event: { $el: Framework7Dom }): void {
+    isSheetMounted.value = true;
     currentValue.value = props.modelValue;
     scrollToSelectedItem(event.$el[0], '.sheet-modal-inner', '.page-content', '.treeview-item > .treeview-item-selected');
 }
@@ -150,6 +160,7 @@ function onSheetClosed(): void {
     emit('update:show', false);
     filterContent.value = '';
     searchbar.value?.clear();
+    isSheetMounted.value = false;
 }
 </script>
 

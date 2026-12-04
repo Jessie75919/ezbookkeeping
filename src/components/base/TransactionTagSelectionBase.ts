@@ -20,6 +20,7 @@ export type TransactionTagWithGroupHeader = TransactionTag | {
 export interface CommonTransactionTagSelectionProps {
     modelValue: string[];
     allowAddNewTag?: boolean;
+    excludeGroupIds?: string[];
 }
 
 export function useTransactionTagSelectionBase(props: CommonTransactionTagSelectionProps, supportAddButtonInList: boolean, useClonedModelValue?: boolean) {
@@ -135,6 +136,10 @@ export function useTransactionTagSelectionBase(props: CommonTransactionTagSelect
         }
 
         for (const tagGroup of transactionTagsStore.allTransactionTagGroups) {
+            if (props.excludeGroupIds && props.excludeGroupIds.includes(tagGroup.id)) {
+                continue;
+            }
+
             const tags = transactionTagsStore.allTransactionTagsByGroupMap[tagGroup.id];
 
             if (!tags || tags.length < 1) {

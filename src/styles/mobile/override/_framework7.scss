@@ -1,4 +1,19 @@
 /** Replacing the default style of framework7 **/
+:root,
+.ios,
+.md {
+    --f7-page-transition-duration: 180ms;
+    --f7-page-swipeback-transition-duration: 180ms;
+    --f7-popup-transition-duration: 180ms;
+    --f7-sheet-transition-duration: 180ms;
+}
+
+.popup-push,
+.sheet-modal-push {
+    --f7-popup-transition-duration: 180ms;
+    --f7-sheet-transition-duration: 180ms;
+}
+
 .ios .navbar-inner {
     padding-top: calc(8px + var(--f7-safe-area-top));
     padding-bottom: 8px;

@@ -2,7 +2,7 @@
     <f7-popup class="moze-account-popup"
               :opened="show"
               @popup:closed="onPopupClosed">
-        <div class="moze-account-popup-inner">
+        <div class="moze-account-popup-inner" v-if="isPopupMounted">
             <!-- Header -->
             <div class="moze-account-header">
                 <button type="button" class="moze-account-circle-btn" :aria-label="tt('Close')" @click="close">
@@ -99,7 +99,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { useSettingsStore } from '@/stores/setting.ts';
@@ -129,11 +129,19 @@ interface AccountGroupItem {
 
 const PINNED_STORAGE_KEY = 'ebk_moze_pinned_accounts_v1';
 
-defineProps<{
+const props = defineProps<{
     show: boolean;
     modelValue: string;
     title?: string;
 }>();
+
+const isPopupMounted = ref<boolean>(props.show);
+
+watch(() => props.show, (newVal) => {
+    if (newVal) {
+        isPopupMounted.value = true;
+    }
+});
 
 const emit = defineEmits<{
     (e: 'update:show', value: boolean): void;
@@ -356,6 +364,7 @@ function close(): void {
 
 function onPopupClosed(): void {
     searchKeyword.value = '';
+    isPopupMounted.value = false;
     emit('update:show', false);
 }
 </script>
