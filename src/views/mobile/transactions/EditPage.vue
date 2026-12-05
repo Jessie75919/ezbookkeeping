@@ -108,6 +108,16 @@
                     @search-focus="showInlineNumpad = false"
                 />
 
+                <button type="button"
+                        class="button quick-entry-template-button"
+                        v-if="canPickTransactionTemplate"
+                        aria-haspopup="dialog"
+                        @mousedown.prevent
+                        @click="openTransactionTemplatePicker">
+                    <f7-icon f7="doc_plaintext" aria-hidden="true"></f7-icon>
+                    {{ tt('Transaction Templates') }}
+                </button>
+
                 <div class="moze-form-sections">
                     <!-- Amount & Quick Category/Template Row -->
                     <div class="moze-media-amount-row">
@@ -441,6 +451,13 @@
             >
             </f7-list-item>
 
+            <f7-list-item v-if="canPickTransactionTemplate"
+                          link="#"
+                          :title="tt('Transaction Templates')"
+                          aria-haspopup="dialog"
+                          @click.prevent="openTransactionTemplatePicker">
+            </f7-list-item>
+
             <f7-list-item
                 class="list-item-with-header-and-title"
                 link="#" no-chevron
@@ -745,6 +762,11 @@
             </transaction-tag-selection-sheet>
         </template>
 
+        <transaction-template-picker v-if="canPickTransactionTemplate"
+                                     v-model:show="showTransactionTemplatePicker"
+                                     @select="applyTransactionTemplate"
+                                     @add="openAddTransactionTemplate" />
+
         <f7-actions close-by-outside-click close-on-escape :opened="showGeoLocationActionSheet" @actions:closed="showGeoLocationActionSheet = false">
             <f7-actions-group>
                 <f7-actions-button v-if="mode !== TransactionEditPageMode.View" @click="updateGeoLocation(true)">{{ tt('Update Geographic Location') }}</f7-actions-button>
@@ -834,6 +856,7 @@ import InlineNumberPad from '@/components/mobile/InlineNumberPad.vue';
 import CategoryIconGrid, { type SuggestedCategoryTileItem } from '@/components/mobile/CategoryIconGrid.vue';
 import AccountPickerPopup from '@/components/mobile/AccountPickerPopup.vue';
 import MerchantPickerPopup, { MERCHANT_TAG_GROUP_NAME } from '@/components/mobile/MerchantPickerPopup.vue';
+import TransactionTemplatePicker from '@/components/mobile/TransactionTemplatePicker.vue';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents, isiOS, showLoading, hideLoading, closeAllDialog } from '@/lib/ui/mobile.ts';
@@ -1040,6 +1063,44 @@ const canUseQuickEntryMode = computed<boolean>(() => {
 const isQuickEntryMode = computed<boolean>(() => {
     return canUseQuickEntryMode.value && quickEntryEnabled.value;
 });
+
+const showTransactionTemplatePicker = ref(false);
+const canPickTransactionTemplate = computed(() => !loading.value
+    && pageTypeAndMode?.type === TransactionEditPageType.Transaction
+    && mode.value === TransactionEditPageMode.Add
+    && transaction.value.type !== TransactionType.ModifyBalance);
+let initialTemplateFields = '';
+let hasRestoredDraft = false;
+
+function openTransactionTemplatePicker(): void {
+    blurQuickComment();
+    showTransactionTemplatePicker.value = true;
+}
+
+function openAddTransactionTemplate(): void {
+    props.f7router.navigate(`/template/add?templateType=${TemplateType.Normal.type}`);
+}
+
+function applyTransactionTemplate(template: TransactionTemplate): void {
+    if (!canPickTransactionTemplate.value || submitting.value || recognizing.value) {
+        return;
+    }
+
+    const apply = (): void => {
+        setTransactionModel(template, undefined, false);
+        activeAmountField.value = 'source';
+        inlineNumberPad.value?.syncFromValue(transaction.value.sourceAmount);
+        numpadExpression.value = '';
+        initialTemplateFields = JSON.stringify(transaction.value.toTransactionDraft());
+        hasRestoredDraft = false;
+    };
+
+    if (hasRestoredDraft || numpadExpression.value || JSON.stringify(transaction.value.toTransactionDraft()) !== initialTemplateFields) {
+        showConfirm('Replace the current transaction details with this template?', apply);
+    } else {
+        apply();
+    }
+}
 
 const activeAmountCurrency = computed<string>(() => {
     if (transaction.value.type === TransactionType.Transfer && activeAmountField.value === 'destination') {
@@ -1815,6 +1876,7 @@ function init(): void {
                 }
             } else if (query['noTransactionDraft'] !== 'true' && (settingsStore.appSettings.autoSaveTransactionDraft === 'enabled' || settingsStore.appSettings.autoSaveTransactionDraft === 'confirmation') && transactionsStore.transactionDraft) {
                 fromTransaction = Transaction.ofDraft(transactionsStore.transactionDraft);
+                hasRestoredDraft = !!fromTransaction;
             }
         } else if (pageTypeAndMode.type === TransactionEditPageType.Template && responses[4] instanceof TransactionTemplate) {
             if (query['id']) {
@@ -1863,6 +1925,7 @@ function init(): void {
             uploadPicture(props.autoUploadPicture);
         }
 
+        initialTemplateFields = JSON.stringify(transaction.value.toTransactionDraft());
         loading.value = false;
 
         if (isDefined(props.autoRecognizeClipboardText)) {
@@ -1922,6 +1985,8 @@ function save(afterAction: AfterSaveAction): void {
                 if (mode.value === TransactionEditPageMode.Add && (afterAction === AfterSaveAction.StayWithNewTransaction || afterAction === AfterSaveAction.StayWithCurrentTransaction)) {
                     showToast('You have added a new transaction');
                     updateTransactionModelByAfterSaveAction(afterAction, getQueryTransactionOptions());
+                    initialTemplateFields = JSON.stringify(transaction.value.toTransactionDraft());
+                    hasRestoredDraft = false;
                     clientSessionId.value = generateRandomUUID();
                 } else {
                     if (mode.value === TransactionEditPageMode.Add) {
@@ -2515,6 +2580,23 @@ init();
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     padding-bottom: 16px;
+}
+
+.quick-entry-template-button.button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    width: calc(100% - 28px);
+    margin-inline: 14px;
+    color: var(--moze-text);
+    background: var(--moze-surface-elevated);
+    text-transform: none;
+}
+
+.quick-entry-template-button .icon {
+    font-size: 15px;
 }
 
 .moze-form-sections {
