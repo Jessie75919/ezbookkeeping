@@ -4,6 +4,23 @@
             <f7-nav-title :title="tt('global.app.title')"></f7-nav-title>
         </f7-navbar>
 
+        <template v-if="!loading && allNormalTransactionTemplates.length">
+            <f7-block-title class="home-template-title">
+                <span>{{ tt('Favorite Transaction Templates') }}</span>
+                <f7-link aria-haspopup="dialog" @click="showFavoriteTemplatePicker = true">{{ tt('Edit') }}</f7-link>
+            </f7-block-title>
+            <f7-list strong inset dividers v-if="favoriteTemplates.length">
+                <f7-list-item v-for="template in favoriteTemplates"
+                              :key="template.id"
+                              :title="template.name"
+                              :link="'/transaction/add?templateId=' + template.id">
+                    <template #media>
+                        <f7-icon f7="doc_plaintext" aria-hidden="true"></f7-icon>
+                    </template>
+                </f7-list-item>
+            </f7-list>
+        </template>
+
         <overview-dashboard :layout="layout" :loading="loading" @navigate="onNavigate" />
 
         <f7-toolbar tabbar icons bottom class="main-tabbar">
@@ -61,6 +78,10 @@
             </f7-list>
         </f7-popover>
 
+        <transaction-template-picker v-model:show="showFavoriteTemplatePicker"
+                                     :favorite-ids="favoriteTemplateIds"
+                                     @toggle-favorite="toggleFavoriteTemplate" />
+
         <a-i-image-recognition-sheet ref="aiImageRecognitionSheet"
                                      v-model:show="showAIReceiptImageRecognitionSheet"
                                      @recognition:change="onReceiptRecognitionChanged"/>
@@ -76,6 +97,7 @@ import type { Router } from 'framework7/types';
 
 import { useI18n } from '@/locales/helpers.ts';
 import { useI18nUIComponents, isiOS } from '@/lib/ui/mobile.ts';
+import TransactionTemplatePicker from '@/components/mobile/TransactionTemplatePicker.vue';
 
 import { useSettingsStore } from '@/stores/setting.ts';
 import { useAccountsStore } from '@/stores/account.ts';
@@ -131,9 +153,22 @@ const aiImageRecognitionSheet = useTemplateRef<AIImageRecognitionSheetType>('aiI
 
 const loading = ref<boolean>(true);
 const showTransactionTemplatePopover = ref<boolean>(false);
+const showFavoriteTemplatePicker = ref(false);
 const showAIReceiptImageRecognitionSheet = ref<boolean>(false);
 
 const allNormalTransactionTemplates = computed<TransactionTemplate[]>(() => transactionTemplatesStore.allVisibleNormalTemplates);
+const favoriteTemplateIds = computed(() => new Set(settingsStore.appSettings.mobileFavoriteTransactionTemplateIds.split(',').filter(Boolean)));
+const favoriteTemplates = computed(() => allNormalTransactionTemplates.value.filter(template => favoriteTemplateIds.value.has(template.id)));
+
+function toggleFavoriteTemplate(templateId: string): void {
+    const ids = new Set(favoriteTemplateIds.value);
+
+    if (!ids.delete(templateId)) {
+        ids.add(templateId);
+    }
+
+    settingsStore.setMobileFavoriteTransactionTemplateIds([...ids].join(','));
+}
 
 const layout = computed<MobileOverviewLayout>(() => {
     try {
@@ -215,6 +250,10 @@ function init(): void {
 function reload(done?: () => void): void {
     const force = !!done;
     const promises: Promise<unknown>[] = reloadOverviewData(force);
+
+    if (force) {
+        promises.push(transactionTemplatesStore.loadAllNormalTemplates({ force }));
+    }
 
     if (promises.length < 1) {
         done?.();
@@ -389,6 +428,20 @@ init();
 </script>
 
 <style>
+.home-template-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 44px;
+    white-space: normal;
+    gap: 12px;
+}
+
+.home-template-title .link {
+    flex-shrink: 0;
+    min-height: 44px;
+}
+
 .home-summary-card {
     background-color: var(--f7-color-yellow);
 }

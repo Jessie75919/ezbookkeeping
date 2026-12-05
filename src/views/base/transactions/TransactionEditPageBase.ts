@@ -1,4 +1,4 @@
-import { ref, computed, watch } from 'vue';
+import { ref, computed, nextTick, watch } from 'vue';
 
 import { useI18n } from '@/locales/helpers.ts';
 
@@ -428,7 +428,12 @@ export function useTransactionEditPageBase(type: TransactionEditPageType, initMo
         return newTransaction;
     }
 
+    let applyingTemplate = false;
+
     function setTransactionModel(newTransaction: Transaction | null, options: SetTransactionOptions | undefined, setContextData: boolean): void {
+        const fromTemplate = newTransaction instanceof TransactionTemplate && !setContextData;
+        applyingTemplate = fromTemplate;
+
         setTransactionModelByTransaction(
             transaction.value,
             newTransaction,
@@ -451,6 +456,13 @@ export function useTransactionEditPageBase(type: TransactionEditPageType, initMo
             },
             setContextData
         );
+
+        if (fromTemplate) {
+            // Preserve both amounts from the template when the amount and account watchers run.
+            void nextTick(() => {
+                applyingTemplate = false;
+            });
+        }
     }
 
     function updateTransactionModelFromRecognizedResponse(response: RecognizedTransactionResponse): void {
@@ -539,7 +551,7 @@ export function useTransactionEditPageBase(type: TransactionEditPageType, initMo
     }
 
     watch(() => transaction.value.sourceAmount, (newValue, oldValue) => {
-        if (mode.value === TransactionEditPageMode.View || loading.value) {
+        if (mode.value === TransactionEditPageMode.View || loading.value || applyingTemplate) {
             return;
         }
 
@@ -547,7 +559,7 @@ export function useTransactionEditPageBase(type: TransactionEditPageType, initMo
     });
 
     watch(() => transaction.value.destinationAmount, (newValue) => {
-        if (mode.value === TransactionEditPageMode.View || loading.value) {
+        if (mode.value === TransactionEditPageMode.View || loading.value || applyingTemplate) {
             return;
         }
 
@@ -558,7 +570,7 @@ export function useTransactionEditPageBase(type: TransactionEditPageType, initMo
 
     // Watch for account changes and recalculate destination amount for transfers
     watch(() => [transaction.value.sourceAccountId, transaction.value.destinationAccountId], ([newSourceAccountId, newDestinationAccountId], [oldSourceAccountId, oldDestinationAccountId]) => {
-        if (mode.value === TransactionEditPageMode.View || loading.value) {
+        if (mode.value === TransactionEditPageMode.View || loading.value || applyingTemplate) {
             return;
         }
 

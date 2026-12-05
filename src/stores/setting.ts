@@ -228,6 +228,11 @@ export const useSettingsStore = defineStore('settings', () => {
         updateUserApplicationCloudSettingValue('mobileOverviewPageLayout', value);
     }
 
+    function setMobileFavoriteTransactionTemplateIds(value: string): void {
+        updateApplicationSettingsValue('mobileFavoriteTransactionTemplateIds', value);
+        appSettings.value.mobileFavoriteTransactionTemplateIds = value;
+    }
+
     function setShowAmountInHomePage(value: boolean): void {
         updateApplicationSettingsValue('showAmountInHomePage', value);
         appSettings.value.showAmountInHomePage = value;
@@ -664,6 +669,7 @@ export const useSettingsStore = defineStore('settings', () => {
         // -- Overview Page
         setDesktopOverviewPageLayout,
         setMobileOverviewPageLayout,
+        setMobileFavoriteTransactionTemplateIds,
         setShowAmountInHomePage,
         setTimezoneUsedForStatisticsInHomePage,
         setOverviewAccountFilterInHomePage,

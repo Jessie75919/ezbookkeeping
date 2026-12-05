@@ -54,6 +54,7 @@ export interface ApplicationSettings extends BaseApplicationSetting {
     // Overview Page
     desktopOverviewPageLayout: string;
     mobileOverviewPageLayout: string;
+    mobileFavoriteTransactionTemplateIds: string;
     showAmountInHomePage: boolean;
     timezoneUsedForStatisticsInHomePage: number;
     overviewAccountFilterInHomePage: Record<string, boolean>;
@@ -230,6 +231,7 @@ export const DEFAULT_APPLICATION_SETTINGS: ApplicationSettings = {
     // Overview Page
     desktopOverviewPageLayout: '',
     mobileOverviewPageLayout: '',
+    mobileFavoriteTransactionTemplateIds: '',
     showAmountInHomePage: true,
     timezoneUsedForStatisticsInHomePage: TimezoneTypeForStatistics.Default.type,
     overviewAccountFilterInHomePage: {},
