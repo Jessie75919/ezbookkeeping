@@ -32,6 +32,27 @@ export interface SetTransactionOptions {
     comment?: string;
 }
 
+export function rankTransactionTagIds(transactions: readonly Pick<TransactionInfoResponse, 'tagIds' | 'time'>[]): string[] {
+    const usage = new Map<string, { count: number; latestTime: number }>();
+
+    for (const transaction of transactions) {
+        for (const tagId of new Set(transaction.tagIds)) {
+            const previous = usage.get(tagId);
+
+            if (previous) {
+                previous.count++;
+                previous.latestTime = Math.max(previous.latestTime, transaction.time);
+            } else {
+                usage.set(tagId, { count: 1, latestTime: transaction.time });
+            }
+        }
+    }
+
+    return [...usage.entries()]
+        .sort(([, a], [, b]) => b.count - a.count || b.latestTime - a.latestTime)
+        .map(([tagId]) => tagId);
+}
+
 export function* allTransactionPictures(transactions: Transaction[]): Iterable<[Transaction, TransactionPictureInfoBasicResponse]> {
     for (const transaction of transactions) {
         if (transaction.pictures) {

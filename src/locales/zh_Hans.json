@@ -2846,6 +2846,7 @@
     "Transaction Templates": "交易模板",
     "Favorite Transaction Templates": "常用模板",
     "No Category": "无分类",
+    "Suggested for this category": "此分类的建议",
     "Replace the current transaction details with this template?": "要使用此模板替换当前输入的交易明细吗？",
     "Scheduled Transactions": "定时交易",
     "List View": "列表视图",

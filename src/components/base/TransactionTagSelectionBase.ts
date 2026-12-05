@@ -21,6 +21,7 @@ export interface CommonTransactionTagSelectionProps {
     modelValue: string[];
     allowAddNewTag?: boolean;
     excludeGroupIds?: string[];
+    recommendedTagIds?: readonly string[];
 }
 
 export function useTransactionTagSelectionBase(props: CommonTransactionTagSelectionProps, supportAddButtonInList: boolean, useClonedModelValue?: boolean) {
@@ -65,8 +66,8 @@ export function useTransactionTagSelectionBase(props: CommonTransactionTagSelect
         return false;
     }));
 
-    const filteredTagsWithGroupHeader = computed<TransactionTagWithGroupHeader[]>(() => getTagsWithGroupHeader(false, filterTag));
-    const filteredTagsWithGroupHeaderAndSelectedTagsOnTop = computed<TransactionTagWithGroupHeader[]>(() => getTagsWithGroupHeader(true, filterTag));
+    const filteredTagsWithGroupHeader = computed<TransactionTagWithGroupHeader[]>(() => getTagsWithGroupHeader(false, filterTag, true));
+    const filteredTagsWithGroupHeaderAndSelectedTagsOnTop = computed<TransactionTagWithGroupHeader[]>(() => getTagsWithGroupHeader(true, filterTag, true));
 
     const isAllFilteredTagHidden = computed<boolean>(() => {
         const lowerCaseTagSearchContent = NormalizedText.normalizeForSearch(tagSearchContent.value);
@@ -97,17 +98,28 @@ export function useTransactionTagSelectionBase(props: CommonTransactionTagSelect
         return !tag.hidden || !!selectedTagIds.value[tag.id];
     }
 
-    function getTagsWithGroupHeader(showSelectedTagsOnTop: boolean, tagFilterFn: (tag: TransactionTag) => boolean): TransactionTagWithGroupHeader[] {
+    function getTagsWithGroupHeader(showSelectedTagsOnTop: boolean, tagFilterFn: (tag: TransactionTag) => boolean, includeRecommendations = false): TransactionTagWithGroupHeader[] {
         const result: TransactionTagWithGroupHeader[] = [];
         const selectedTags: TransactionTag[] = [];
+        const recommendedTags = new Map<string, TransactionTag>();
         const tagsInDefaultGroup = transactionTagsStore.allTransactionTagsByGroupMap[DEFAULT_TAG_GROUP_ID];
         let addButtonAdded = false;
+
+        if (includeRecommendations && !normalizedTagSearchContent.value) {
+            for (const tagId of props.recommendedTagIds ?? []) {
+                const tag = transactionTagsStore.allTransactionTagsMap[tagId];
+
+                if (tag && !tag.hidden && !props.excludeGroupIds?.includes(tag.groupId) && !(showSelectedTagsOnTop && selectedTagIds.value[tagId])) {
+                    recommendedTags.set(tagId, tag);
+                }
+            }
+        }
 
         if (tagsInDefaultGroup && tagsInDefaultGroup.length > 0) {
             const visibleTags: TransactionTag[] = [];
 
             for (const tag of tagsInDefaultGroup) {
-                if (!tagFilterFn(tag)) {
+                if (recommendedTags.has(tag.id) || !tagFilterFn(tag)) {
                     continue;
                 }
 
@@ -149,7 +161,7 @@ export function useTransactionTagSelectionBase(props: CommonTransactionTagSelect
             const visibleTags: TransactionTag[] = [];
 
             for (const tag of tags) {
-                if (!tagFilterFn(tag)) {
+                if (recommendedTags.has(tag.id) || !tagFilterFn(tag)) {
                     continue;
                 }
 
@@ -174,6 +186,13 @@ export function useTransactionTagSelectionBase(props: CommonTransactionTagSelect
             result.push({
                 type: 'addbutton'
             });
+        }
+
+        if (recommendedTags.size) {
+            result.unshift({
+                type: 'subheader',
+                title: tt('Suggested for this category')
+            }, ...recommendedTags.values());
         }
 
         if (showSelectedTagsOnTop && selectedTags.length > 0) {
