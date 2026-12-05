@@ -110,7 +110,7 @@
 
                 <button type="button"
                         class="button quick-entry-template-button"
-                        v-if="canPickTransactionTemplate"
+                        v-if="isAddingCategorizedTransaction"
                         aria-haspopup="dialog"
                         @mousedown.prevent
                         @click="openTransactionTemplatePicker">
@@ -451,7 +451,7 @@
             >
             </f7-list-item>
 
-            <f7-list-item v-if="canPickTransactionTemplate"
+            <f7-list-item v-if="isAddingCategorizedTransaction"
                           link="#"
                           :title="tt('Transaction Templates')"
                           aria-haspopup="dialog"
@@ -692,6 +692,7 @@
 
             <merchant-picker-popup v-model:show="showMerchantPopup"
                                    v-model="selectedMerchantId"
+                                   :recommended-merchant-ids="recommendedMerchantIds"
                                    v-if="mode !== TransactionEditPageMode.View">
             </merchant-picker-popup>
 
@@ -756,13 +757,14 @@
 
             <transaction-tag-selection-sheet :allow-add-new-tag="true" :enable-filter="true"
                                              :exclude-group-ids="merchantGroupId ? [merchantGroupId] : []"
+                                             :recommended-tag-ids="isAddingCategorizedTransaction ? recommendedTagIds : undefined"
                                              v-model:show="showTransactionTagSheet"
                                              v-model="transaction.tagIds"
                                              v-if="mode !== TransactionEditPageMode.View">
             </transaction-tag-selection-sheet>
         </template>
 
-        <transaction-template-picker v-if="canPickTransactionTemplate"
+        <transaction-template-picker v-if="isAddingCategorizedTransaction"
                                      v-model:show="showTransactionTemplatePicker"
                                      @select="applyTransactionTemplate"
                                      @add="openAddTransactionTemplate" />
@@ -849,7 +851,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, useTemplateRef } from 'vue';
+import { ref, computed, watch, useTemplateRef } from 'vue';
 import type { PhotoBrowser, Router } from 'framework7/types';
 
 import InlineNumberPad from '@/components/mobile/InlineNumberPad.vue';
@@ -885,6 +887,7 @@ import {
 } from '@/core/transaction.ts';
 import { ScheduledTemplateFrequencyType, TemplateType } from '@/core/template.ts';
 import { KnownFileType } from '@/core/file.ts';
+import { KeywordMatchMode } from '@/core/text.ts';
 
 import { TRANSACTION_MAX_AMOUNT, TRANSACTION_MIN_AMOUNT } from '@/consts/transaction.ts';
 import { KnownErrorCode } from '@/consts/api.ts';
@@ -905,7 +908,7 @@ import {
 } from '@/lib/datetime.ts';
 import { generateRandomUUID } from '@/lib/misc.ts';
 import { getTransactionPrimaryCategoryName, getTransactionSecondaryCategoryName } from '@/lib/category.ts';
-import { type SetTransactionOptions } from '@/lib/transaction.ts';
+import { type SetTransactionOptions, rankTransactionTagIds } from '@/lib/transaction.ts';
 import {
     isTransactionFromAITextRecognitionEnabled,
     isTransactionPicturesEnabled,
@@ -913,6 +916,7 @@ import {
 } from '@/lib/server_settings.ts';
 import { compressJpgImageByQuality } from '@/lib/ui/common.ts';
 import logger from '@/lib/logger.ts';
+import services from '@/lib/services.ts';
 
 const props = defineProps<{
     f7route: Router.Route;
@@ -1065,7 +1069,7 @@ const isQuickEntryMode = computed<boolean>(() => {
 });
 
 const showTransactionTemplatePicker = ref(false);
-const canPickTransactionTemplate = computed(() => !loading.value
+const isAddingCategorizedTransaction = computed(() => !loading.value
     && pageTypeAndMode?.type === TransactionEditPageType.Transaction
     && mode.value === TransactionEditPageMode.Add
     && transaction.value.type !== TransactionType.ModifyBalance);
@@ -1082,7 +1086,7 @@ function openAddTransactionTemplate(): void {
 }
 
 function applyTransactionTemplate(template: TransactionTemplate): void {
-    if (!canPickTransactionTemplate.value || submitting.value || recognizing.value) {
+    if (!isAddingCategorizedTransaction.value || submitting.value || recognizing.value) {
         return;
     }
 
@@ -1499,6 +1503,67 @@ const showScheduledStartDateSheet = ref<boolean>(false);
 const showScheduledEndDateSheet = ref<boolean>(false);
 const showGeoLocationMapSheet = ref<boolean>(false);
 const showTransactionTagSheet = ref<boolean>(false);
+const categoryTagHistory = new Map<string, string[]>();
+const rankedCategoryTagIds = ref<string[]>([]);
+const recommendedMerchantIds = computed(() => recommendedCategoryTagIds(true));
+const recommendedTagIds = computed(() => recommendedCategoryTagIds(false));
+
+function recommendedCategoryTagIds(merchant: boolean): string[] {
+    return rankedCategoryTagIds.value.filter(id => {
+        const tag = allTagsMap.value[id];
+        return !!tag && !tag.hidden && merchantTagIdsSet.value.has(id) === merchant;
+    }).slice(0, 5);
+}
+
+watch([
+    () => showMerchantPopup.value || showTransactionTagSheet.value,
+    currentCategoryId,
+    () => transaction.value.type,
+    isAddingCategorizedTransaction
+], async ([showPicker, categoryId, type, canSuggest], _, onCleanup) => {
+    if (!showPicker || !canSuggest || !categoryId || categoryId === '0') {
+        rankedCategoryTagIds.value = [];
+        return;
+    }
+
+    const key = `${type}:${categoryId}`;
+    const cached = categoryTagHistory.get(key);
+    rankedCategoryTagIds.value = cached ?? [];
+
+    if (cached) {
+        return;
+    }
+
+    let active = true;
+    onCleanup(() => {
+        active = false;
+    });
+
+    try {
+        const { data } = await services.getTransactions({
+            maxTime: 0,
+            minTime: 0,
+            count: 50,
+            page: 1,
+            withCount: false,
+            type,
+            categoryIds: categoryId,
+            accountIds: '',
+            tagFilter: '',
+            amountFilter: '',
+            keyword: '',
+            matchMode: KeywordMatchMode.Default.type
+        });
+
+        if (active && data.success && data.result) {
+            rankedCategoryTagIds.value = rankTransactionTagIds(data.result.items);
+            categoryTagHistory.set(key, rankedCategoryTagIds.value);
+        }
+    } catch (error) {
+        logger.debug('failed to load transaction tag suggestions', error);
+    }
+});
+
 const showTransactionPictures = ref<boolean>(pageTypeAndMode?.type === TransactionEditPageType.Transaction
     && (pageTypeAndMode?.mode === TransactionEditPageMode.Add || pageTypeAndMode?.mode === TransactionEditPageMode.Edit)
     && settingsStore.appSettings.alwaysShowTransactionPicturesInMobileTransactionEditPage);
@@ -1984,6 +2049,7 @@ function save(afterAction: AfterSaveAction): void {
 
                 if (mode.value === TransactionEditPageMode.Add && (afterAction === AfterSaveAction.StayWithNewTransaction || afterAction === AfterSaveAction.StayWithCurrentTransaction)) {
                     showToast('You have added a new transaction');
+                    categoryTagHistory.clear();
                     updateTransactionModelByAfterSaveAction(afterAction, getQueryTransactionOptions());
                     initialTemplateFields = JSON.stringify(transaction.value.toTransactionDraft());
                     hasRestoredDraft = false;

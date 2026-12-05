@@ -98,6 +98,9 @@
 
                 <!-- Normal Mode Rows -->
                 <template v-if="!isSorting">
+                    <div class="moze-merchant-recommendation-heading" v-if="!trimmedKeyword && recommendedMerchants.length">
+                        {{ tt('Suggested for this category') }}
+                    </div>
                     <div class="moze-merchant-row"
                          :class="{ 'selected': merchant.id === modelValue }"
                          :key="merchant.id"
@@ -176,6 +179,7 @@ import { TransactionTagGroup } from '@/models/transaction_tag_group.ts';
 const props = defineProps<{
     show: boolean;
     modelValue: string;
+    recommendedMerchantIds?: readonly string[];
 }>();
 
 const emit = defineEmits<{
@@ -234,13 +238,30 @@ const visibleMerchants = computed<TransactionTag[]>(() => {
     return allMerchantsInGroup.value.filter(tag => !tag.hidden);
 });
 
+const recommendedMerchants = computed<TransactionTag[]>(() => {
+    if (!props.recommendedMerchantIds?.length) {
+        return [];
+    }
+
+    const merchants = new Map(visibleMerchants.value.map(tag => [tag.id, tag]));
+    return props.recommendedMerchantIds.flatMap(id => {
+        const merchant = merchants.get(id);
+        return merchant ? [merchant] : [];
+    });
+});
+
 const filteredMerchants = computed<TransactionTag[]>(() => {
     const q = trimmedKeyword.value.toLowerCase();
-    if (!q) {
+    if (q) {
+        return visibleMerchants.value.filter(tag => tag.name.toLowerCase().includes(q));
+    }
+
+    if (!recommendedMerchants.value.length) {
         return visibleMerchants.value;
     }
 
-    return visibleMerchants.value.filter(tag => tag.name.toLowerCase().includes(q));
+    const recommendedIds = new Set(recommendedMerchants.value.map(tag => tag.id));
+    return [...recommendedMerchants.value, ...visibleMerchants.value.filter(tag => !recommendedIds.has(tag.id))];
 });
 
 const displayedFilteredMerchants = computed<TransactionTag[]>(() => {
@@ -614,6 +635,13 @@ function onPopupClosed(): void {
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+.moze-merchant-recommendation-heading {
+    padding: 8px 8px 4px;
+    color: var(--moze-m-text);
+    font-size: 13px;
+    font-weight: 600;
 }
 
 .moze-merchant-quick-add-row {

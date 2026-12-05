@@ -236,7 +236,12 @@ function onSearchBarFocus(): void {
 function onSheetOpen(event: { $el: Framework7Dom }): void {
     clonedModelValue.value = Array.from(props.modelValue);
     newTag.value = null;
-    scrollToSelectedItem(event.$el[0], '.sheet-modal-inner', '.page-content', 'li.list-item-selected');
+
+    if (props.recommendedTagIds) {
+        event.$el[0]?.querySelector('.page-content')?.scrollTo(0, 0);
+    } else {
+        scrollToSelectedItem(event.$el[0], '.sheet-modal-inner', '.page-content', 'li.list-item-selected');
+    }
 }
 
 function onSheetClosed(): void {
