@@ -159,7 +159,12 @@ func (t *qifTransactionDataRowIterator) parseTransaction(ctx core.Context, user 
 
 	category := qifTransaction.Category
 
-	if i := strings.Index(category, "/"); i >= 0 { // category/class
+	if strings.HasPrefix(category, "[") {
+		// A transfer's class starts after the closing bracket, not at a slash in the account name.
+		if i := strings.Index(category, "]/"); i >= 0 {
+			category = category[:i+1]
+		}
+	} else if i := strings.IndexByte(category, '/'); i >= 0 { // category/class
 		category = category[:i]
 	}
 
