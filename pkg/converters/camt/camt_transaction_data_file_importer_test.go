@@ -542,7 +542,7 @@ func TestCamt053TransactionDataFileParseImportedData_ParseTransactionValidAmount
 							<TxDtls>
 								<AmtDtls>
 									<TxAmt>
-										<Amt Ccy="USD">123.45</Amt>
+										<Amt Ccy="EUR">100.00</Amt>
 									</TxAmt>
 								</AmtDtls>
 							</TxDtls>
@@ -574,6 +574,15 @@ func TestCamt053TransactionDataFileParseImportedData_ParseTransactionValidAmount
 						</BookgDt>
 						<CdtDbtInd>CRDT</CdtDbtInd>
 						<Amt>123.45</Amt>
+						<NtryDtls>
+							<TxDtls>
+								<AmtDtls>
+									<TxAmt>
+										<Amt Ccy="EUR">100.00</Amt>
+									</TxAmt>
+								</AmtDtls>
+							</TxDtls>
+						</NtryDtls>
 					</Ntry>
 				</Stmt>
 			</BkToCstmrStmt>
