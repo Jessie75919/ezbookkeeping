@@ -45,6 +45,7 @@ func (r *qifDataReader) read(ctx core.Context) (*qifData, error) {
 	data := &qifData{}
 	var currentEntryHeader string
 	var currentEntryData []string
+	var lastEntryLine int
 	var currentAccount *qifAccountData
 
 	for i := 0; i < len(r.allLines); i++ {
@@ -180,9 +181,16 @@ func (r *qifDataReader) read(ctx core.Context) (*qifData, error) {
 			}
 		} else if currentEntryHeader != "" {
 			currentEntryData = append(currentEntryData, line)
+			lastEntryLine = i + 1
 		} else {
 			log.Warnf(ctx, "[qif_data_reader.read] read unsupported line \"%s\" and skip this line", line)
 		}
+	}
+
+	if len(currentEntryData) > 0 {
+		line := fmt.Sprintf("line:%d", lastEntryLine)
+		log.Errorf(ctx, "[qif_data_reader.read] unclosed entry at end of file after %s", line)
+		return nil, errs.NewImportError(errs.ErrInvalidQIFFile, line)
 	}
 
 	return data, nil
