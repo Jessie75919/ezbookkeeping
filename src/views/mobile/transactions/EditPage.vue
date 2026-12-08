@@ -1025,7 +1025,9 @@ const showInlineNumpad = ref<boolean>(
     query['autoNumpad'] === 'true' || pageTypeAndMode?.mode === TransactionEditPageMode.Add
 );
 const showMerchantPopup = ref<boolean>(false);
-const mozeCategoryTab = ref<'suggested' | 'type'>('type');
+const mozeCategoryTab = ref<'suggested' | 'type'>(
+    pageTypeAndMode?.mode === TransactionEditPageMode.Add ? 'suggested' : 'type'
+);
 
 function loadRecentCategoryCounts(): Record<string, number> {
     try {
@@ -2051,6 +2053,9 @@ function save(afterAction: AfterSaveAction): void {
                     showToast('You have added a new transaction');
                     categoryTagHistory.clear();
                     updateTransactionModelByAfterSaveAction(afterAction, getQueryTransactionOptions());
+                    if (afterAction === AfterSaveAction.StayWithNewTransaction) {
+                        mozeCategoryTab.value = 'suggested';
+                    }
                     initialTemplateFields = JSON.stringify(transaction.value.toTransactionDraft());
                     hasRestoredDraft = false;
                     clientSessionId.value = generateRandomUUID();
