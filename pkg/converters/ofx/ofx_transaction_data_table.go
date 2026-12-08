@@ -293,66 +293,72 @@ func createNewOFXTransactionDataTable(file *ofxFile) (*ofxTransactionDataTable, 
 
 	allData := make([]*ofxTransactionData, 0)
 
-	if file.BankMessageResponseV1 != nil &&
-		file.BankMessageResponseV1.StatementTransactionResponse != nil &&
-		file.BankMessageResponseV1.StatementTransactionResponse.StatementResponse != nil &&
-		file.BankMessageResponseV1.StatementTransactionResponse.StatementResponse.TransactionList != nil {
-		statement := file.BankMessageResponseV1.StatementTransactionResponse.StatementResponse
-		bankTransactions := statement.TransactionList.StatementTransactions
-		fromAccountId := ""
-		fromCreditAccount := false
-
-		if statement.AccountFrom != nil {
-			fromAccountId = statement.AccountFrom.AccountId
-
-			if statement.AccountFrom.AccountType == ofxLineOfCreditAccount {
-				fromCreditAccount = true
-			}
-		}
-
-		for i := 0; i < len(bankTransactions); i++ {
-			toAccountId := ""
-
-			if bankTransactions[i].AccountTo != nil {
-				toAccountId = bankTransactions[i].AccountTo.AccountId
+	if file.BankMessageResponseV1 != nil {
+		for _, response := range file.BankMessageResponseV1.StatementTransactionResponses {
+			if response == nil || response.StatementResponse == nil || response.StatementResponse.TransactionList == nil {
+				continue
 			}
 
-			allData = append(allData, &ofxTransactionData{
-				ofxBaseStatementTransaction: bankTransactions[i].ofxBaseStatementTransaction,
-				DefaultCurrency:             statement.DefaultCurrency,
-				FromAccountId:               fromAccountId,
-				FromCreditAccount:           fromCreditAccount,
-				ToAccountId:                 toAccountId,
-			})
+			statement := response.StatementResponse
+			bankTransactions := statement.TransactionList.StatementTransactions
+			fromAccountId := ""
+			fromCreditAccount := false
+
+			if statement.AccountFrom != nil {
+				fromAccountId = statement.AccountFrom.AccountId
+
+				if statement.AccountFrom.AccountType == ofxLineOfCreditAccount {
+					fromCreditAccount = true
+				}
+			}
+
+			for i := 0; i < len(bankTransactions); i++ {
+				toAccountId := ""
+
+				if bankTransactions[i].AccountTo != nil {
+					toAccountId = bankTransactions[i].AccountTo.AccountId
+				}
+
+				allData = append(allData, &ofxTransactionData{
+					ofxBaseStatementTransaction: bankTransactions[i].ofxBaseStatementTransaction,
+					DefaultCurrency:             statement.DefaultCurrency,
+					FromAccountId:               fromAccountId,
+					FromCreditAccount:           fromCreditAccount,
+					ToAccountId:                 toAccountId,
+				})
+			}
 		}
 	}
 
-	if file.CreditCardMessageResponseV1 != nil &&
-		file.CreditCardMessageResponseV1.StatementTransactionResponse != nil &&
-		file.CreditCardMessageResponseV1.StatementTransactionResponse.StatementResponse != nil &&
-		file.CreditCardMessageResponseV1.StatementTransactionResponse.StatementResponse.TransactionList != nil {
-		statement := file.CreditCardMessageResponseV1.StatementTransactionResponse.StatementResponse
-		bankTransactions := statement.TransactionList.StatementTransactions
-		fromAccountId := ""
-
-		if statement.AccountFrom != nil {
-			fromAccountId = statement.AccountFrom.AccountId
-		}
-
-		for i := 0; i < len(bankTransactions); i++ {
-			toAccountId := ""
-
-			if bankTransactions[i].AccountTo != nil {
-				toAccountId = bankTransactions[i].AccountTo.AccountId
+	if file.CreditCardMessageResponseV1 != nil {
+		for _, response := range file.CreditCardMessageResponseV1.StatementTransactionResponses {
+			if response == nil || response.StatementResponse == nil || response.StatementResponse.TransactionList == nil {
+				continue
 			}
 
-			allData = append(allData, &ofxTransactionData{
-				ofxBaseStatementTransaction: bankTransactions[i].ofxBaseStatementTransaction,
-				DefaultCurrency:             statement.DefaultCurrency,
-				FromAccountId:               fromAccountId,
-				FromCreditAccount:           true,
-				ToAccountId:                 toAccountId,
-			})
+			statement := response.StatementResponse
+			bankTransactions := statement.TransactionList.StatementTransactions
+			fromAccountId := ""
+
+			if statement.AccountFrom != nil {
+				fromAccountId = statement.AccountFrom.AccountId
+			}
+
+			for i := 0; i < len(bankTransactions); i++ {
+				toAccountId := ""
+
+				if bankTransactions[i].AccountTo != nil {
+					toAccountId = bankTransactions[i].AccountTo.AccountId
+				}
+
+				allData = append(allData, &ofxTransactionData{
+					ofxBaseStatementTransaction: bankTransactions[i].ofxBaseStatementTransaction,
+					DefaultCurrency:             statement.DefaultCurrency,
+					FromAccountId:               fromAccountId,
+					FromCreditAccount:           true,
+					ToAccountId:                 toAccountId,
+				})
+			}
 		}
 	}
 
