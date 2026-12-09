@@ -152,7 +152,16 @@ func (t *camtStatementTransactionDataRowIterator) CurrentRowId() string {
 
 	entry := statement.Entries[t.currentEntryIndex]
 
-	if entry == nil || entry.EntryDetails == nil || t.currentTransactionDetailsIndex < 0 || t.currentTransactionDetailsIndex >= len(entry.EntryDetails.TransactionDetails) {
+	if entry == nil || t.currentTransactionDetailsIndex < 0 {
+		return ""
+	}
+
+	// An entry with no transaction details still produces one import record.
+	recordCount := 1
+	if entry.EntryDetails != nil && len(entry.EntryDetails.TransactionDetails) > 0 {
+		recordCount = len(entry.EntryDetails.TransactionDetails)
+	}
+	if t.currentTransactionDetailsIndex >= recordCount {
 		return ""
 	}
 
