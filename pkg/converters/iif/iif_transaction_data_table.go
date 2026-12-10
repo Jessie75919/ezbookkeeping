@@ -213,7 +213,8 @@ func (t *iifTransactionDataRowIterator) Next(ctx core.Context, user *models.User
 		return nil, nil
 	}
 
-	if len(data.SplitData) > 1 {
+	// This validates every split in the transaction. Do it once, before emitting its first row.
+	if len(data.SplitData) > 1 && t.currentSplitDataIndex == 0 {
 		_, err := t.isSplitTransactionSupported(ctx, currentDataset, data)
 
 		if err != nil {
